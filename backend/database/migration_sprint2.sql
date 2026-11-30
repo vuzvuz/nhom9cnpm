@@ -1,0 +1,109 @@
+USE bluemoon_sprint1;
+
+CREATE TABLE IF NOT EXISTS fees (
+    id VARCHAR(20) PRIMARY KEY,
+    name VARCHAR(150) NOT NULL,
+    normalized_name VARCHAR(150) NOT NULL UNIQUE,
+    type ENUM('required', 'voluntary') NOT NULL,
+    rate INT NULL,
+    start_period CHAR(7) NULL,
+    end_period CHAR(7) NULL,
+    note VARCHAR(500) NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    CHECK (
+        (type = 'required' AND rate IS NOT NULL AND rate > 0)
+        OR (type = 'voluntary' AND rate IS NULL)
+    ),
+    CHECK (start_period IS NULL OR start_period REGEXP '^[1-9][0-9]{3}-(0[1-9]|1[0-2])$'),
+    CHECK (end_period IS NULL OR end_period REGEXP '^[1-9][0-9]{3}-(0[1-9]|1[0-2])$')
+);
+
+CREATE TABLE IF NOT EXISTS fee_sheets (
+    period CHAR(7) PRIMARY KEY,
+    created_by CHAR(36) NOT NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    CONSTRAINT fk_fee_sheet_account
+        FOREIGN KEY (created_by) REFERENCES accounts(id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+    CHECK (period REGEXP '^[1-9][0-9]{3}-(0[1-9]|1[0-2])$')
+);
+
+CREATE TABLE IF NOT EXISTS fee_sheet_items (
+    id CHAR(36) PRIMARY KEY,
+    period CHAR(7) NOT NULL,
+    fee_id VARCHAR(20) NOT NULL,
+    fee_name VARCHAR(150) NOT NULL,
+    rate INT NOT NULL,
+    CONSTRAINT fk_sheet_item_sheet
+        FOREIGN KEY (period) REFERENCES fee_sheets(period)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    CONSTRAINT fk_sheet_item_fee
+        FOREIGN KEY (fee_id) REFERENCES fees(id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+    UNIQUE KEY uq_sheet_fee (period, fee_id),
+    CHECK (rate > 0)
+);
+
+CREATE TABLE IF NOT EXISTS charges (
+    id CHAR(36) PRIMARY KEY,
+    period CHAR(7) NOT NULL,
+    household_id CHAR(36) NOT NULL,
+    fee_id VARCHAR(20) NOT NULL,
+    apartment_number VARCHAR(50) NOT NULL,
+    head_name VARCHAR(150) NOT NULL,
+    area DECIMAL(10,2) NOT NULL,
+    amount INT NOT NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    CONSTRAINT fk_charge_sheet
+        FOREIGN KEY (period) REFERENCES fee_sheets(period)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    CONSTRAINT fk_charge_household
+        FOREIGN KEY (household_id) REFERENCES households(id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_charge_fee
+        FOREIGN KEY (fee_id) REFERENCES fees(id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+    UNIQUE KEY uq_charge_period_household_fee (period, household_id, fee_id),
+    CHECK (area > 0),
+    CHECK (amount >= 0)
+);
+
+CREATE TABLE IF NOT EXISTS receipts (
+    id CHAR(36) PRIMARY KEY,
+    charge_id CHAR(36) NOT NULL UNIQUE,
+    collected_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    collector_id CHAR(36) NOT NULL,
+    collector_username VARCHAR(50) NOT NULL,
+    collector_name VARCHAR(150) NOT NULL,
+    method ENUM('Tiền mặt') NOT NULL DEFAULT 'Tiền mặt',
+    CONSTRAINT fk_receipt_charge
+        FOREIGN KEY (charge_id) REFERENCES charges(id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_receipt_collector
+        FOREIGN KEY (collector_id) REFERENCES accounts(id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id CHAR(36) PRIMARY KEY,
+    actor_id CHAR(36) NOT NULL,
+    actor_username VARCHAR(50) NOT NULL,
+    action VARCHAR(50) NOT NULL,
+    entity_type VARCHAR(50) NOT NULL,
+    entity_id VARCHAR(50) NOT NULL,
+    details JSON NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    CONSTRAINT fk_audit_actor
+        FOREIGN KEY (actor_id) REFERENCES accounts(id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT
+);

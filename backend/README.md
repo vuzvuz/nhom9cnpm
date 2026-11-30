@@ -1,10 +1,12 @@
-# BlueMoon Backend (Sprint 1)
+# BlueMoon Backend (Sprint 1 + Sprint 2)
 
-Backend Node.js + Express + MySQL cho hệ thống quản lý chung cư BlueMoon: hộ gia đình, nhân khẩu và đăng nhập.
+Backend Node.js + Express + MySQL cho hệ thống quản lý chung cư BlueMoon:
+- **Sprint 1:** Hộ gia đình, nhân khẩu và đăng nhập/đổi mật khẩu.
+- **Sprint 2:** Danh mục khoản thu (US-04), tự động lập bảng thu phí hằng tháng (US-05), xác nhận thanh toán tiền mặt & Audit Log (US-06).
 
 ## Yêu cầu
 
-- Node.js 18 trở lên
+- Node.js 18 trở lên (khuyến nghị Node.js 20+)
 - MySQL 8 (đang chạy ở `localhost:3306`)
 - Git Bash hoặc terminal tương đương
 
@@ -13,18 +15,20 @@ Backend Node.js + Express + MySQL cho hệ thống quản lý chung cư BlueMoon
 ```
 backend/
 ├── database/
-│   ├── schema.sql          # Tạo database và các bảng
-│   └── createAccount.js    # Script tạo tài khoản đăng nhập
+│   ├── schema.sql             # Tạo database và toàn bộ bảng (Sprint 1 + Sprint 2)
+│   ├── migration_sprint2.sql  # Chỉ thêm các bảng Sprint 2 nếu đã có DB Sprint 1
+│   └── createAccount.js       # Script tạo tài khoản đăng nhập
 ├── src/
-│   ├── config/             # Kết nối MySQL
-│   ├── controllers/        # Nhận request, trả response
-│   ├── services/           # Xử lý nghiệp vụ, validate, truy vấn DB
-│   ├── routes/             # Khai báo API
-│   ├── middlewares/        # Kiểm tra đăng nhập
-│   ├── utils/              # AppError, asyncHandler
-│   ├── app.js              # Cấu hình Express, session, routes
-│   └── server.js           # Điểm khởi chạy
-├── .env                    # Cấu hình cá nhân (KHÔNG commit)
+│   ├── config/                # Kết nối MySQL
+│   ├── controllers/           # Nhận request, trả response
+│   ├── services/              # Xử lý nghiệp vụ, transaction, Audit Log, truy vấn DB
+│   ├── routes/                # Khai báo API
+│   ├── middlewares/           # Kiểm tra đăng nhập (requireAuth)
+│   ├── utils/                 # AppError, asyncHandler, feeValidation
+│   ├── app.js                 # Cấu hình Express, session, routes
+│   └── server.js              # Điểm khởi chạy
+├── tests/                     # Unit tests (node --test)
+├── .env                       # Cấu hình cá nhân (KHÔNG commit)
 └── package.json
 ```
 
@@ -37,13 +41,18 @@ cd backend
 npm install
 ```
 
-### 2. Tạo database
+### 2. Tạo / Cập nhật database
 
-Mở MySQL Workbench, mở file `database/schema.sql` và bấm Execute (biểu tượng tia sét).
-Hoặc dùng dòng lệnh:
+- **Nếu cài mới từ đầu:** chạy `database/schema.sql`:
 
 ```bash
 mysql -u root -p < database/schema.sql
+```
+
+- **Nếu đã có database `bluemoon_sprint1` từ Sprint 1:** chỉ cần chạy `database/migration_sprint2.sql`:
+
+```bash
+mysql -u root -p < database/migration_sprint2.sql
 ```
 
 Kiểm tra:
@@ -53,11 +62,13 @@ USE bluemoon_sprint1;
 SHOW TABLES;
 ```
 
-Phải thấy 3 bảng: `accounts`, `households`, `residents`. Bảng `sessions` sẽ tự được tạo khi server chạy lần đầu.
+Phải thấy đủ các bảng:
+- Sprint 1: `accounts`, `households`, `residents` (và `sessions` tự tạo khi server chạy).
+- Sprint 2: `fees`, `fee_sheets`, `fee_sheet_items`, `charges`, `receipts`, `audit_logs`.
 
 ### 3. Tạo file `.env`
 
-Tạo `backend/.env` với nội dung:
+Tạo `backend/.env` (không commit file này):
 
 ```
 PORT=5000
@@ -70,38 +81,24 @@ DB_NAME=bluemoon_sprint1
 SESSION_SECRET=mot_chuoi_ngau_nhien_dai
 ```
 
-Lưu ý:
-
-- Mỗi người dùng mật khẩu MySQL của máy mình.
-- Nếu mật khẩu có ký tự `#`, `$` hoặc `\`, bọc trong nháy: `DB_PASSWORD="abc#123"`.
-- Không commit file `.env`.
-
 ### 4. Tạo tài khoản đăng nhập
-
-Mật khẩu phải được băm bằng bcrypt nên không thêm bằng SQL trực tiếp được. Chạy trong thư mục `backend`:
 
 ```bash
 node database/createAccount.js admin 'BlueMoon123!' "Quản trị viên"
 ```
 
-Dùng nháy đơn quanh mật khẩu để Git Bash không hiểu dấu `!` là lệnh. Mỗi người có database local riêng nên ai cũng cần chạy lệnh này một lần.
-
-### 5. Chạy server
+### 5. Chạy test và server
 
 ```bash
+npm test
 npm run dev
-```
-
-Kết quả đúng:
-
-```
-MySQL connected successfully!
-Server running at http://localhost:5000
 ```
 
 Kiểm tra nhanh: mở `http://localhost:5000/api/health`.
 
 ## Danh sách API
+
+### Sprint 1 — Hệ thống, Hộ gia đình, Nhân khẩu
 
 | Method | Đường dẫn | Mô tả | Thành công | Đăng nhập |
 |---|---|---|---|---|
@@ -116,70 +113,31 @@ Kiểm tra nhanh: mở `http://localhost:5000/api/health`.
 | POST | `/api/residents` | Thêm nhân khẩu | 201 | Có |
 | PUT | `/api/residents/:id` | Sửa nhân khẩu | 200 | Có |
 
+### Sprint 2 — Danh mục khoản thu, Bảng phí tháng, Thu phí
+
+| Method | Đường dẫn | Mô tả | Thành công | Đăng nhập |
+|---|---|---|---|---|
+| GET | `/api/fees` | Danh mục khoản thu, hỗ trợ `?q=&type=` | 200 | Có |
+| POST | `/api/fees` | Tạo khoản thu (`name`, `type`, `rate`, `start`, `end`, `note`) | 201 | Có |
+| PATCH | `/api/fees/:id` | Cập nhật khoản thu | 200 | Có |
+| POST | `/api/fee-sheets/preview` | Xem trước bảng phí tháng (`period`) | 200 | Có |
+| POST | `/api/fee-sheets` | Lập bảng phí tháng chính thức (`period`) | 201 | Có |
+| GET | `/api/fee-sheets/:period` | Lấy bảng phí tháng đã lập | 200 | Có |
+| GET | `/api/charges` | Danh sách dòng phải thu (`?period=&q=&status=`) | 200 | Có |
+| POST | `/api/charges/:id/receipt` | Xác nhận thu tiền mặt (`method`) + ghi Audit Log | 201 | Có |
+
 ### Mã lỗi
 
 | Mã | Ý nghĩa |
 |---|---|
 | 401 | Chưa đăng nhập, phiên hết hạn hoặc sai thông tin đăng nhập |
-| 404 | Không tìm thấy hồ sơ |
-| 409 | Số căn hộ đã tồn tại |
+| 404 | Không tìm thấy hồ sơ / khoản thu / bảng phí / dòng phí |
+| 409 | Trùng số căn hộ, trùng tên khoản thu, kỳ đã lập bảng, hoặc khoản phí đã được thu |
 | 422 | Dữ liệu không hợp lệ |
 
 Định dạng lỗi: `{ "message": "...", "fields": { "tenTruong": "..." } }`
 
-### Quy tắc dữ liệu chính
-
-- `apartmentNumber`: bỏ khoảng trắng đầu/cuối, chuyển chữ hoa, không trùng.
-- `area`: số lớn hơn 0.
-- `birthDate`: định dạng `YYYY-MM-DD`, không sau hôm nay.
-- `nationalId`: đúng 12 chữ số; người dưới 14 tuổi phải để chuỗi rỗng.
-- `relationship`: một trong `Chủ hộ`, `Vợ/chồng`, `Con`, `Cha/mẹ`, `Khác`.
-
 ## Kết nối từ Frontend
 
-- Backend: `http://localhost:5000`, Frontend: `http://localhost:5173` (CORS đã cấu hình cho địa chỉ này).
-- Mọi `fetch` phải có `credentials: "include"`, nếu không cookie phiên không được gửi và API trả 401.
-
-## Test bằng curl
-
-Đăng nhập và lưu cookie:
-
-```bash
-curl -c cookies.txt -X POST http://localhost:5000/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"BlueMoon123!"}'
-```
-
-Gọi API cần đăng nhập:
-
-```bash
-curl -b cookies.txt http://localhost:5000/api/households
-```
-
-**Tiếng Việt có dấu:** Git Bash trên Windows gửi sai mã hóa khi gõ trực tiếp trong lệnh curl (dấu bị đổi thành `?`). Hãy lưu body vào file JSON UTF-8 rồi gửi:
-
-```bash
-curl -b cookies.txt -X POST http://localhost:5000/api/households \
-  -H "Content-Type: application/json; charset=utf-8" \
-  --data-binary @h.json
-```
-
-Đây là lỗi của terminal, frontend dùng `fetch` thì không bị. Không commit `cookies.txt` và các file JSON test.
-
-## Xử lý lỗi thường gặp
-
-| Lỗi | Nguyên nhân và cách xử lý |
-|---|---|
-| `Access denied for user 'root'` | Sai `DB_PASSWORD`. Mật khẩu có `#` phải bọc nháy trong `.env`. |
-| `Unknown database 'bluemoon_sprint1'` | Chưa chạy `schema.sql`. |
-| `ECONNREFUSED` | MySQL chưa bật. |
-| `injected env (0)` | `.env` trống hoặc chưa lưu. |
-| `pool.query is not a function` | `src/config/database.js` trống, chưa lưu hoặc thiếu `module.exports = pool;`. |
-| `Missing script: "dev"` | Chưa có mục `scripts` trong `package.json`. |
-| `Duplicate entry 'admin'` | Tài khoản đã tồn tại, không cần tạo lại. |
-| API trả 401 dù đã đăng nhập | Thiếu `-b cookies.txt` (curl) hoặc `credentials: "include"` (fetch). |
-
-## Ghi chú
-
-- `npm audit` có thể báo cảnh báo trong `nodemon` và `express-mysql-session`. Với môi trường phát triển local có thể bỏ qua, không chạy `npm audit fix --force`.
-- Không bao giờ commit `.env` và `node_modules`.
+- Backend: `http://localhost:5000`, Frontend: `http://localhost:5173` (CORS đã cấu hình `credentials: true`).
+- Mọi `fetch` từ Frontend phải gửi kèm `credentials: "include"` để giữ cookie phiên.

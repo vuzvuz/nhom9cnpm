@@ -8,6 +8,9 @@ const { requireAuth } = require("./middlewares/authMiddleware");
 const authRoutes = require("./routes/authRoutes");
 const householdRoutes = require("./routes/householdRoutes");
 const residentRoutes = require("./routes/residentRoutes");
+const feeRoutes = require("./routes/feeRoutes");
+const feeSheetRoutes = require("./routes/feeSheetRoutes");
+const chargeRoutes = require("./routes/chargeRoutes");
 
 const app = express();
 
@@ -39,6 +42,9 @@ app.get("/api/health", (req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/households", requireAuth, householdRoutes);
 app.use("/api/residents", requireAuth, residentRoutes);
+app.use("/api/fees", requireAuth, feeRoutes);
+app.use("/api/fee-sheets", requireAuth, feeSheetRoutes);
+app.use("/api/charges", requireAuth, chargeRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: "Không tìm thấy đường dẫn" });
