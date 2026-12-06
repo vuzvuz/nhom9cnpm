@@ -9,7 +9,10 @@ import ChangePassword from './pages/ChangePassword.jsx';
 import FeeCatalog from './pages/FeeCatalog.jsx';
 import MonthlyFees from './pages/MonthlyFees.jsx';
 import Collections from './pages/Collections.jsx';
+import Residency from './pages/Residency.jsx';
+import Reports from './pages/Reports.jsx';
 import './styles/fees.css';
+import './styles/sprint3.css';
 import { authApi } from './services/mockApi.js';
 
 export default function App() {
@@ -30,6 +33,8 @@ export default function App() {
         <Route index element={<Dashboard />} />
         <Route path="/ho-gia-dinh" element={<Households />} />
         <Route path="/nhan-khau" element={<Residents />} />
+        <Route path="/tam-tru-tam-vang" element={<Residency />} />
+        <Route path="/bao-cao" element={<Reports />} />
         <Route path="/khoan-thu" element={<FeeCatalog />} />
         <Route path="/bang-phi" element={<MonthlyFees />} />
         <Route path="/thu-phi" element={<Collections user={user} />} />
