@@ -1,51 +1,33 @@
 const crypto = require("crypto");
 const pool = require("../config/database");
 const AppError = require("../utils/AppError");
-
-const RELATIONSHIPS = ["Chủ hộ", "Vợ/chồng", "Con", "Cha/mẹ", "Khác"];
+const { validateResidentFields } = require("../utils/residentValidation");
 
 const SELECT = `
-  SELECT id,
-         household_id AS householdId,
-         full_name AS fullName,
-         DATE_FORMAT(birth_date, '%Y-%m-%d') AS birthDate,
-         COALESCE(national_id, '') AS nationalId,
-         relationship
-  FROM residents
+  SELECT r.id,
+         r.household_id AS householdId,
+         r.full_name AS fullName,
+         DATE_FORMAT(r.birth_date, '%Y-%m-%d') AS birthDate,
+         COALESCE(r.national_id, '') AS nationalId,
+         r.relationship,
+         CASE (
+           SELECT rr.type
+           FROM residency_records rr
+           WHERE rr.resident_id = r.id
+           ORDER BY rr.created_at DESC, rr.id DESC
+           LIMIT 1
+         )
+           WHEN 'temporary' THEN 'Tạm trú'
+           WHEN 'absent' THEN 'Tạm vắng'
+           ELSE 'Thường trú'
+         END AS residencyStatus
+  FROM residents r
 `;
 
-const pad = (n) => String(n).padStart(2, "0");
-
-function todayString() {
-  const n = new Date();
-  return `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}`;
-}
-
-function isValidDate(s) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
-  const [y, m, d] = s.split("-").map(Number);
-  const dt = new Date(y, m - 1, d);
-  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
-}
-
-// Tuổi tính theo ngày sinh đầy đủ
-function calcAge(s) {
-  const [y, m, d] = s.split("-").map(Number);
-  const now = new Date();
-  let age = now.getFullYear() - y;
-  const month = now.getMonth() + 1;
-  if (month < m || (month === m && now.getDate() < d)) age--;
-  return age;
-}
-
 async function validate(body) {
-  body = body ?? {};
-  const fields = {};
-  const householdId = String(body.householdId ?? "").trim();
-  const fullName = String(body.fullName ?? "").trim();
-  const birthDate = String(body.birthDate ?? "").trim();
-  const nationalId = String(body.nationalId ?? "").trim();
-  const relationship = body.relationship;
+  const input = body ?? {};
+  const householdId = String(input.householdId ?? "").trim();
+  const { fields, values } = validateResidentFields(input);
 
   if (!householdId) {
     fields.householdId = "Hộ gia đình là bắt buộc";
@@ -54,36 +36,20 @@ async function validate(body) {
     if (!rows.length) fields.householdId = "Hộ gia đình không tồn tại";
   }
 
-  if (!fullName) fields.fullName = "Họ và tên là bắt buộc";
-
-  if (!isValidDate(birthDate)) {
-    fields.birthDate = "Ngày sinh phải đúng định dạng YYYY-MM-DD";
-  } else if (birthDate > todayString()) {
-    fields.birthDate = "Ngày sinh không được sau hôm nay";
-  } else if (calcAge(birthDate) < 14) {
-    if (nationalId !== "") fields.nationalId = "Người dưới 14 tuổi không nhập số CCCD";
-  } else if (!/^\d{12}$/.test(nationalId)) {
-    fields.nationalId = "Số CCCD phải gồm đúng 12 chữ số";
-  }
-
-  if (!RELATIONSHIPS.includes(relationship)) {
-    fields.relationship = "Quan hệ với chủ hộ không hợp lệ";
-  }
-
   if (Object.keys(fields).length) {
     throw new AppError(422, "Dữ liệu không hợp lệ", fields);
   }
-  return { householdId, fullName, birthDate, nationalId, relationship };
+  return { householdId, ...values };
 }
 
 async function list(householdId) {
   const id = String(householdId ?? "").trim();
   if (!id) {
-    const [rows] = await pool.query(`${SELECT} ORDER BY created_at DESC`);
+    const [rows] = await pool.query(`${SELECT} ORDER BY r.created_at DESC`);
     return rows;
   }
   const [rows] = await pool.query(
-    `${SELECT} WHERE household_id = ? ORDER BY created_at DESC`,
+    `${SELECT} WHERE r.household_id = ? ORDER BY r.created_at DESC`,
     [id]
   );
   return rows;
@@ -95,9 +61,9 @@ async function create(body) {
   await pool.query(
     `INSERT INTO residents (id, household_id, full_name, birth_date, national_id, relationship)
      VALUES (?, ?, ?, ?, ?, ?)`,
-    [id, d.householdId, d.fullName, d.birthDate, d.nationalId, d.relationship]
+    [id, d.householdId, d.fullName, d.birthDate, d.nationalId || null, d.relationship]
   );
-  const [rows] = await pool.query(`${SELECT} WHERE id = ?`, [id]);
+  const [rows] = await pool.query(`${SELECT} WHERE r.id = ?`, [id]);
   return rows[0];
 }
 
@@ -110,9 +76,9 @@ async function update(id, body) {
     `UPDATE residents
      SET household_id = ?, full_name = ?, birth_date = ?, national_id = ?, relationship = ?
      WHERE id = ?`,
-    [d.householdId, d.fullName, d.birthDate, d.nationalId, d.relationship, id]
+    [d.householdId, d.fullName, d.birthDate, d.nationalId || null, d.relationship, id]
   );
-  const [rows] = await pool.query(`${SELECT} WHERE id = ?`, [id]);
+  const [rows] = await pool.query(`${SELECT} WHERE r.id = ?`, [id]);
   return rows[0];
 }
 

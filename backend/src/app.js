@@ -11,6 +11,8 @@ const residentRoutes = require("./routes/residentRoutes");
 const feeRoutes = require("./routes/feeRoutes");
 const feeSheetRoutes = require("./routes/feeSheetRoutes");
 const chargeRoutes = require("./routes/chargeRoutes");
+const residencyRoutes = require("./routes/residencyRoutes");
+const reportRoutes = require("./routes/reportRoutes");
 
 const app = express();
 
@@ -45,6 +47,8 @@ app.use("/api/residents", requireAuth, residentRoutes);
 app.use("/api/fees", requireAuth, feeRoutes);
 app.use("/api/fee-sheets", requireAuth, feeSheetRoutes);
 app.use("/api/charges", requireAuth, chargeRoutes);
+app.use("/api/residency-records", requireAuth, residencyRoutes);
+app.use("/api/reports", requireAuth, reportRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: "Không tìm thấy đường dẫn" });

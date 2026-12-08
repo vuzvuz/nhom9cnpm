@@ -1,4 +1,5 @@
 const AppError = require("./AppError");
+const { normalizeText } = require("./text");
 
 const PERIOD_RE = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/;
 
@@ -6,14 +7,7 @@ const PERIOD_RE = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/;
  * Chuẩn hóa tên khoản thu để kiểm tra trùng lặp (không phân biệt dấu, hoa/thường, khoảng trắng thừa).
  */
 function normalizeFeeName(name) {
-  return String(name ?? "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .toLowerCase();
+  return normalizeText(name);
 }
 
 function isValidPeriod(value) {

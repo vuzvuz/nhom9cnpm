@@ -1,8 +1,9 @@
-# BlueMoon Backend (Sprint 1 + Sprint 2)
+# BlueMoon Backend (Sprint 1 + Sprint 2 + Sprint 3)
 
 Backend Node.js + Express + MySQL cho hệ thống quản lý chung cư BlueMoon:
 - **Sprint 1:** Hộ gia đình, nhân khẩu và đăng nhập/đổi mật khẩu.
 - **Sprint 2:** Danh mục khoản thu (US-04), tự động lập bảng thu phí hằng tháng (US-05), xác nhận thanh toán tiền mặt & Audit Log (US-06).
+- **Sprint 3:** Quản lý biến động tạm trú/tạm vắng (US-03) và báo cáo thống kê thu phí & công nợ (US-07).
 
 ## Yêu cầu
 
@@ -15,8 +16,9 @@ Backend Node.js + Express + MySQL cho hệ thống quản lý chung cư BlueMoon
 ```
 backend/
 ├── database/
-│   ├── schema.sql             # Tạo database và toàn bộ bảng (Sprint 1 + Sprint 2)
+│   ├── schema.sql             # Tạo database và toàn bộ bảng (Sprint 1 + Sprint 2 + Sprint 3)
 │   ├── migration_sprint2.sql  # Chỉ thêm các bảng Sprint 2 nếu đã có DB Sprint 1
+│   ├── migration_sprint3.sql  # Chỉ thêm bảng Sprint 3 nếu đã có DB Sprint 2
 │   └── createAccount.js       # Script tạo tài khoản đăng nhập
 ├── src/
 │   ├── config/                # Kết nối MySQL
@@ -49,10 +51,11 @@ npm install
 mysql -u root -p < database/schema.sql
 ```
 
-- **Nếu đã có database `bluemoon_sprint1` từ Sprint 1:** chỉ cần chạy `database/migration_sprint2.sql`:
+- **Nếu đã có database `bluemoon_sprint1` từ Sprint 1:** chạy `database/migration_sprint2.sql` rồi `database/migration_sprint3.sql`.
+- **Nếu đã có database `bluemoon_sprint1` từ Sprint 2:** chỉ cần chạy `database/migration_sprint3.sql`:
 
 ```bash
-mysql -u root -p < database/migration_sprint2.sql
+mysql -u root -p < database/migration_sprint3.sql
 ```
 
 Kiểm tra:
@@ -65,6 +68,7 @@ SHOW TABLES;
 Phải thấy đủ các bảng:
 - Sprint 1: `accounts`, `households`, `residents` (và `sessions` tự tạo khi server chạy).
 - Sprint 2: `fees`, `fee_sheets`, `fee_sheet_items`, `charges`, `receipts`, `audit_logs`.
+- Sprint 3: `residency_records`.
 
 ### 3. Tạo file `.env`
 
@@ -125,6 +129,17 @@ Kiểm tra nhanh: mở `http://localhost:5000/api/health`.
 | GET | `/api/fee-sheets/:period` | Lấy bảng phí tháng đã lập | 200 | Có |
 | GET | `/api/charges` | Danh sách dòng phải thu (`?period=&q=&status=`) | 200 | Có |
 | POST | `/api/charges/:id/receipt` | Xác nhận thu tiền mặt (`method`) + ghi Audit Log | 201 | Có |
+
+### Sprint 3 — Tạm trú / Tạm vắng & Báo cáo thống kê
+
+| Method | Đường dẫn | Mô tả | Thành công | Đăng nhập |
+|---|---|---|---|---|
+| GET | `/api/residents` | Mở rộng thêm `residencyStatus` (`Thường trú` / `Tạm trú` / `Tạm vắng`) | 200 | Có |
+| GET | `/api/residency-records` | Danh sách tạm trú/tạm vắng (`?q=&type=&term=&from=&to=`) | 200 | Có |
+| GET | `/api/residency-records/:id` | Chi tiết một hồ sơ cư trú | 200 | Có |
+| POST | `/api/residency-records` | Đăng ký tạm trú/tạm vắng (hỗ trợ `requestId` idempotent, chặn chồng lấn) | 201 / 200 | Có |
+| GET | `/api/reports/fees` | Báo cáo thu phí (`?mode=month\|range&period=&from=&to=&feeId=&q=&status=`) | 200 | Có |
+| GET | `/api/reports/debts` | Báo cáo công nợ (`?mode=month\|range&period=&from=&to=&feeId=&q=`) | 200 | Có |
 
 ### Mã lỗi
 
